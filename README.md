@@ -26,23 +26,150 @@ WOL Gateway è un'applicazione gratuita e open source per Windows che riceve i M
 
 ## Come funziona
 
-```text
-Moonlight / App Wake-on-LAN
-            |
-            | UDP (Magic Packet)
-            v
-       WOL Gateway
-   Ricezione e validazione
-            |
-            | Scheda di rete di uscita
-            | Broadcast diretto
-            v
-       PC da accendere
+```mermaid
+flowchart TD
+    C["Client Moonlight / smartphone"]
+    R["Router / Wi-Fi domestico<br/>192.168.1.0/24"]
+    I["PC gateway — Wi-Fi<br/>192.168.1.20"]
+    W["Servizio WOL Gateway<br/>Controllo IP sorgente e MAC in ingresso"]
+    E["PC gateway — Ethernet<br/>192.168.50.1/24"]
+    T["PC da accendere — Ethernet<br/>192.168.50.2/24"]
+    F["PC da accendere — Wi-Fi<br/>192.168.1.30"]
+    C -->|"Magic Packet UDP 9"| R
+    R --> I
+    I --> W
+    W -->|"Generazione Magic Packet per MAC Ethernet"| E
+    E -->|"Cavo Ethernet diretto<br/>Broadcast 192.168.50.255:9"| T
+    R --- F
+    T -.- F
 ```
 
-Il programma controlla l'indirizzo IP del mittente e il MAC contenuto nel pacchetto. Se corrispondono alla configurazione autorizzata, genera un Magic Packet per il MAC di destinazione e lo invia sulla rete di uscita.
+Gli indirizzi e i MAC utilizzati negli esempi sono illustrativi. Il PC gateway deve essere acceso.
+
+1. Il client invia un Magic Packet UDP sulla rete domestica, in broadcast oppure in unicast verso il gateway.
+2. Il servizio verifica che l'IP sorgente appartenga a una rete autorizzata e che il pacchetto contenga un MAC in ingresso configurato.
+3. Per ogni associazione valida genera un nuovo Magic Packet con il MAC Ethernet del PC da accendere.
+4. Invia il pacchetto dalla scheda Ethernet del gateway all'indirizzo broadcast della sottorete dedicata.
+5. Se la scheda Ethernet del PC di destinazione è alimentata e abilitata al Wake-on-LAN, può riattivare il computer.
+
+Il gateway non esegue un bridge di rete né inoltra genericamente il traffico IP: rigenera soltanto i Magic Packet autorizzati. Dopo l'accensione, Moonlight può continuare a comunicare con il PC tramite la rete domestica.
+
+## Prerequisiti: creare la sottorete Ethernet dedicata
+
+Questa configurazione è utile se i due PC accedono alla rete domestica tramite Wi-Fi e si desidera collegarli direttamente via Ethernet per il Wake-on-LAN. Non è obbligatoria se esiste già una rete Ethernet separata e funzionante.
+
+### 1. Collegamento fisico e piano IP
+
+Collega le due porte Ethernet con un normale cavo di rete RJ45 (su schede moderne con Auto MDI-X non serve un cavo incrociato). Lascia il Wi-Fi dei due PC collegato normalmente al router.
+
+| Impostazione | PC gateway (Ethernet) | PC da accendere (Ethernet) |
+|---|---|---|
+| Indirizzo IPv4 | 192.168.50.1 | 192.168.50.2 |
+| Subnet mask | 255.255.255.0 | 255.255.255.0 |
+| Lunghezza prefisso | 24 | 24 |
+| Gateway predefinito | Lasciare vuoto | Lasciare vuoto |
+| DNS | Lasciare vuoto | Lasciare vuoto |
+
+- Rete Ethernet dedicata: `192.168.50.0/24`.
+- Broadcast: `192.168.50.255`.
+- Rete Wi-Fi domestica nell'esempio: `192.168.1.0/24`.
+
+Scegli una sottorete privata che non si sovrapponga alle reti domestiche, aziendali, VPN o virtuali già presenti sui due PC. Se `192.168.50.0/24` è già utilizzata, scegline un'altra libera e adatta tutti gli indirizzi dell'esempio. Non modificare la configurazione Wi-Fi. Senza gateway e DNS sulla scheda Ethernet dedicata, la normale connessione a Internet continua a utilizzare la rete domestica secondo la configurazione esistente.
+
+### 2. Configurazione tramite interfaccia Windows (consigliata)
+
+Esegui questi passaggi su entrambi i PC:
+
+1. Premi **Win + R**, digita `ncpa.cpl` e premi Invio.
+2. Individua la scheda Ethernet collegata all'altro PC (non quella Wi-Fi o una scheda virtuale).
+3. Fai clic destro sulla scheda, seleziona **Proprietà**.
+4. Seleziona **Protocollo Internet versione 4 (TCP/IPv4)** e apri **Proprietà**.
+5. Seleziona **Utilizza il seguente indirizzo IP** e inserisci i valori della tabella precedente per il PC in uso.
+6. Lascia vuoti gateway predefinito e DNS (se necessario, lascia i DNS automatici senza configurare server manuali).
+7. Conferma con **OK**.
+
+Non creare un bridge, non abilitare la condivisione della connessione Internet (ICS) e non configurare un secondo router o un server DHCP. I due indirizzi statici sono sufficienti.
+
+### 3. Alternativa tramite PowerShell
+
+Esegui PowerShell come amministratore su ciascun PC. Prima individua il nome esatto della scheda e controlla la configurazione esistente:
+
+```powershell
+Get-NetAdapter | Format-Table Name, Status, MacAddress, InterfaceDescription
+Get-NetIPConfiguration
+Get-NetIPAddress -AddressFamily IPv4 | Format-Table InterfaceAlias, IPAddress, PrefixLength
+Get-NetRoute -AddressFamily IPv4
+```
+
+I comandi seguenti sono destinati a una scheda Ethernet **dedicata**, senza indirizzi statici preesistenti o gateway configurati. Non eseguirli sulla scheda usata per Internet o per l'amministrazione remota. Se esiste già una configurazione statica, annotala e modifica i valori tramite le proprietà IPv4 indicate sopra, evitando di aggiungere indirizzi duplicati. Sostituisci `Ethernet` se la scheda ha un nome diverso.
+
+**Sul PC gateway:**
+
+```powershell
+New-NetIPAddress -InterfaceAlias "Ethernet" -IPAddress 192.168.50.1 -PrefixLength 24
+```
+
+**Sul PC da accendere:**
+
+```powershell
+New-NetIPAddress -InterfaceAlias "Ethernet" -IPAddress 192.168.50.2 -PrefixLength 24
+```
+
+L'aggiunta dell'IP statico disattiva DHCP su quella scheda se era abilitato. Non specificare `-DefaultGateway`. Se la scheda aveva DNS manuali, rimuovili dalle proprietà IPv4 prima di procedere. Non serve disabilitare IPv6.
+
+### 4. Verifica del collegamento
+
+Con entrambi i PC accesi, dal gateway:
+
+```powershell
+Get-NetIPAddress -InterfaceAlias "Ethernet" -AddressFamily IPv4
+ping -4 -S 192.168.50.1 192.168.50.2
+```
+
+Dal PC di destinazione:
+
+```powershell
+Get-NetIPAddress -InterfaceAlias "Ethernet" -AddressFamily IPv4
+ping -4 -S 192.168.50.2 192.168.50.1
+```
+
+Se il ping non risponde, verifica lo stato del cavo, gli IP e la subnet mask. Windows può bloccare ICMP su una rete classificata come pubblica: il mancato ping non dimostra da solo che il collegamento o il Wake-on-LAN non funzionino. Non disattivare il firewall per effettuare il test.
+
+### 5. Preparazione del PC da accendere
+
+- Abilita il Wake-on-LAN nel BIOS/UEFI (la voce può chiamarsi Wake on LAN, Power On by PCI-E o PME).
+- In Gestione dispositivi, controlla le proprietà della scheda **Ethernet**: abilita il risveglio tramite Magic Packet e, se presente e supportata, l'opzione di risveglio da spegnimento.
+- Con `Get-NetAdapter` rileva il MAC Ethernet da usare come destinazione e il MAC Wi-Fi eventualmente utilizzato dal client come MAC in ingresso.
+- Verifica separatamente sospensione e spegnimento: il supporto dipende da hardware, firmware, driver e configurazione energetica.
+
+### 6. Valori da inserire in WOL Gateway
+
+| Campo | Valore di esempio |
+|---|---|
+| Allowed IPv4 source CIDRs | 192.168.1.0/24 |
+| UDP listen port | 9 |
+| IncomingMac | MAC Wi-Fi del PC di destinazione, se è quello utilizzato da Moonlight |
+| DestinationMac | MAC Ethernet del PC di destinazione |
+| LocalAddress | 192.168.50.1 |
+| TargetIp | 192.168.50.2 |
+| BroadcastAddress | 192.168.50.255 |
+| Port | 9 |
+
+Se un client invia direttamente il MAC Ethernet, crea un'ulteriore associazione con quel MAC sia in ingresso sia in destinazione. Il campo TargetIp è facoltativo e serve alla verifica della sottorete: il risveglio non avviene mediante una connessione a tale indirizzo IP.
+
+### 7. Configurazione del client
+
+- **Moonlight:** aggiungi il PC tramite il suo indirizzo Wi-Fi mentre è acceso, poi usa il normale comando Wake-on-LAN dalla rete domestica. L'inoltro dipende dal MAC effettivamente inviato dal client.
+- **App Wake-on-LAN:** per il broadcast, usa l'IP Wi-Fi del PC di destinazione, la subnet mask della rete domestica (nell'esempio 255.255.255.0), il MAC in ingresso configurato e la porta UDP 9. Per l'unicast, usa invece l'indirizzo IP del gateway sulla rete domestica, non l'IP della sua scheda Ethernet dedicata.
+- **VPN:** richiede un percorso unicast raggiungibile e autorizzato; non presupporre che il broadcast attraversi il tunnel.
+
+### 8. Ripristino della configurazione Ethernet
+
+Se non desideri più utilizzare la sottorete dedicata, arresta WOL Gateway, scollega il cavo e ripristina su entrambi i PC le impostazioni IPv4 precedenti. Se la scheda utilizzava DHCP, seleziona nuovamente **Ottieni automaticamente un indirizzo IP** e **Ottieni indirizzo server DNS automaticamente**. Non modificare il Wi-Fi.
 
 ## Configurazione
+
+Prima di procedere, completa la configurazione della rete di uscita come indicato nella sezione precedente, oppure usa una sottorete Ethernet già disponibile.
 
 1. Scarica ed esegui l'installer come amministratore. Il servizio viene registrato ma non avviato automaticamente durante l'installazione.
 2. Apri **WOL Gateway** dal menu Start.
