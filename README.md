@@ -6,11 +6,11 @@ WOL Gateway è un'applicazione gratuita e open source per Windows che riceve i M
 
 ## Scarica e installa
 
-[**Scarica WOL Gateway — installer Windows (.exe)**](https://github.com/Reymaster93/WOL-Gateway/releases/download/v0.1.0-alpha/WOL-Gateway-Setup.exe)
+[**Scarica WOL Gateway — installer Windows (.exe)**](https://github.com/Reymaster93/WOL-Gateway/releases/download/v0.1.0/WOL-Gateway-Setup.exe)
 
 [Pagina delle release](https://github.com/Reymaster93/WOL-Gateway/releases) · [Risultati delle compilazioni e dei test](https://github.com/Reymaster93/WOL-Gateway/actions)
 
-**Versione 0.1.0 alpha — Windows 10/11 a 64 bit.** La release viene pubblicata automaticamente solo dopo il superamento dei test previsti dalla pipeline. Se il collegamento diretto non è ancora disponibile, verifica lo stato delle compilazioni. L'installer non è firmato digitalmente; Windows SmartScreen potrebbe mostrare un avviso. Verifica la provenienza del file e il checksum SHA-256 allegato alla release.
+**Versione 0.1.0 — Windows 10/11 a 64 bit.** La release viene pubblicata automaticamente solo dopo il superamento dei test previsti dalla pipeline. Se il collegamento diretto non è ancora disponibile, verifica lo stato delle compilazioni. L'installer non è firmato digitalmente; Windows SmartScreen potrebbe mostrare un avviso. Verifica la provenienza del file e il checksum SHA-256 allegato alla release.
 
 ## Funzionalità
 
@@ -80,7 +80,7 @@ Per provare WOL Gateway senza interrompere un relay esistente, imposta temporane
 
 Prima di formattare o reinstallare Windows, esporta la configurazione JSON. Dopo la reinstallazione, importa il file, verifica le schede di rete e gli indirizzi IP, quindi riattiva il servizio. Conserva il backup in un luogo sicuro.
 
-La disinstallazione tramite le impostazioni di Windows o il menu Start rimuove il servizio e la regola firewall dedicati, ma conserva i dati in `C:\ProgramData\WolGateway`. Per reinstallare questa versione alpha, esporta e sposta prima la cartella dei dati conservati. Gli aggiornamenti sul posto non sono ancora supportati.
+La disinstallazione tramite le impostazioni di Windows o il menu Start rimuove il servizio e la regola firewall dedicati, ma conserva i dati in `C:\ProgramData\WolGateway`. Per reinstallare questa versione, esporta e sposta prima la cartella dei dati conservati. Gli aggiornamenti sul posto non sono ancora supportati.
 
 ## Architettura e sicurezza
 
@@ -98,9 +98,9 @@ Il codice è organizzato in Core, Service e Manager. I test si eseguono con:
 dotnet run --project tests/WolGateway.Tests -c Release
 ```
 
-GitHub Actions compila gli eseguibili autonomi Windows x64, genera l'installer tramite Inno Setup e verifica installazione, servizio, firewall e disinstallazione. La release alpha viene pubblicata solo dopo il superamento dei test automatici.
+GitHub Actions compila gli eseguibili autonomi Windows x64, genera l'installer tramite Inno Setup e verifica installazione, servizio, firewall e disinstallazione. La release ufficiale viene pubblicata solo dopo il superamento dei test automatici.
 
-Restano da verificare su hardware reale l'accensione da sospensione e spegnimento, il riavvio del gateway senza login e il funzionamento tramite VPN. L'interfaccia dell'applicazione è attualmente in inglese.
+Questa è la prima release ufficiale: i test automatici sono previsti dalla pipeline, ma restano da verificare su hardware reale l'accensione da sospensione e spegnimento, il riavvio del gateway senza login e il funzionamento tramite VPN. L'interfaccia dell'applicazione è attualmente in inglese.
 
 ## Licenza
 
