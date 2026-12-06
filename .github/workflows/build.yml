@@ -30,28 +30,28 @@ jobs:
           name: WOL-Gateway-Setup
           path: out/installer/WOL-Gateway-Setup.exe
           if-no-files-found: error
-  prerelease:
+  release:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     concurrency:
-      group: wol-gateway-alpha-release
+      group: wol-gateway-official-release
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: WOL-Gateway-Setup
-      - name: Publish first tested alpha
+      - name: Publish official release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -e
-          if gh release view v0.1.0-alpha >/dev/null 2>&1; then
-            echo "Alpha release already exists; use a new version for subsequent releases."
+          if gh release view v0.1.0 >/dev/null 2>&1; then
+            echo "Release already exists; use a new version for subsequent releases."
             exit 0
           fi
           sha256sum WOL-Gateway-Setup.exe > SHA256SUMS.txt
-          gh release create v0.1.0-alpha WOL-Gateway-Setup.exe SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "WOL Gateway 0.1.0 alpha" --notes "Automated Windows build and installer/service smoke tests passed. Unsigned alpha; physical Wake-on-LAN, reboot recovery and VPN routing still require real hardware validation. Do not remove an existing working relay before testing."
+          gh release create v0.1.0 WOL-Gateway-Setup.exe SHA256SUMS.txt --target "$GITHUB_SHA" --latest --title "WOL Gateway 0.1.0" --notes "Prima release ufficiale per Windows x64. Compilazione e test automatici di installazione, servizio, firewall e disinstallazione superati. Installer non firmato. Restano da verificare su hardware reale il Wake-on-LAN, il riavvio del gateway e la VPN. Conservare il relay precedente fino al collaudo."
