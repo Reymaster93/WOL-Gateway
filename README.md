@@ -123,15 +123,17 @@ Con entrambi i PC accesi, dal gateway:
 
 ```powershell
 Get-NetIPAddress -InterfaceAlias "Ethernet" -AddressFamily IPv4
-ping -4 -S 192.168.50.1 192.168.50.2
+ping -4 192.168.50.2
 ```
 
 Dal PC di destinazione:
 
 ```powershell
 Get-NetIPAddress -InterfaceAlias "Ethernet" -AddressFamily IPv4
-ping -4 -S 192.168.50.2 192.168.50.1
+ping -4 192.168.50.1
 ```
+
+Windows seleziona l'interfaccia di uscita in base alla tabella di routing: la sottorete dedicata deve essere distinta dalle altre reti. Per controllare la rotta verso il PC di destinazione puoi usare `Find-NetRoute -RemoteIPAddress 192.168.50.2` sul gateway.
 
 Se il ping non risponde, verifica lo stato del cavo, gli IP e la subnet mask. Windows può bloccare ICMP su una rete classificata come pubblica: il mancato ping non dimostra da solo che il collegamento o il Wake-on-LAN non funzionino. Non disattivare il firewall per effettuare il test.
 
@@ -140,7 +142,20 @@ Se il ping non risponde, verifica lo stato del cavo, gli IP e la subnet mask. Wi
 - Abilita il Wake-on-LAN nel BIOS/UEFI (la voce può chiamarsi Wake on LAN, Power On by PCI-E o PME).
 - In Gestione dispositivi, controlla le proprietà della scheda **Ethernet**: abilita il risveglio tramite Magic Packet e, se presente e supportata, l'opzione di risveglio da spegnimento.
 - Con `Get-NetAdapter` rileva il MAC Ethernet da usare come destinazione e il MAC Wi-Fi eventualmente utilizzato dal client come MAC in ingresso.
-- Verifica separatamente sospensione e spegnimento: il supporto dipende da hardware, firmware, driver e configurazione energetica.
+- In Gestione dispositivi > scheda Ethernet > Risparmio energia, se disponibile, verifica che il dispositivo sia autorizzato a riattivare il PC e che il risveglio sia limitato ai Magic Packet.
+- Se il risveglio da spento non funziona, verifica l'avvio rapido di Windows e le opzioni del BIOS (ad esempio ErP/Deep Sleep), consultando il manuale della scheda madre. Non disabilitare indiscriminatamente il risparmio energetico.
+- Verifica separatamente sospensione, ibernazione e spegnimento: il supporto dipende da hardware, firmware, driver e configurazione energetica. Il risveglio da S5 non è garantito da Windows; alcuni firmware lo supportano. Il PC deve rimanere alimentato. Vedi [documentazione Microsoft sul Wake-on-LAN](https://learn.microsoft.com/it-it/troubleshoot/windows-client/setup-upgrade-and-drivers/wake-on-lan-feature).
+
+Per verificare le impostazioni sul PC da accendere, apri PowerShell come amministratore:
+
+```powershell
+powercfg /a
+powercfg /devicequery wake_armed
+Get-NetAdapterPowerManagement -Name "Ethernet" | Format-List *
+powercfg /lastwake
+```
+
+Sostituisci `Ethernet` con il nome effettivo della scheda. I comandi sono diagnostici e non modificano le impostazioni.
 
 ### 6. Valori da inserire in WOL Gateway
 
@@ -217,6 +232,51 @@ La disinstallazione tramite le impostazioni di Windows o il menu Start rimuove i
 - Registro di circa 1 MiB con una copia ruotata. Le modifiche richiedono la riattivazione del servizio. Se l'attivazione fallisce, correggi la configurazione e riprova.
 - Nessun accesso cloud o inoltro di porte del router.
 
+## Risoluzione dei problemi
+
+| Problema | Controlli da effettuare |
+|---|---|
+| Il servizio non parte | Verifica gli indirizzi delle schede, le reti autorizzate e la disponibilità della porta UDP. Controlla Service status e View relay log. |
+| La porta UDP 9 è occupata | Identifica il processo; arresta il vecchio relay solo se lo riconosci. Non terminare processi sconosciuti. |
+| Il test dal gestore funziona, ma Moonlight no | Verifica il MAC in ingresso, la rete sorgente, il firewall e il broadcast del client. Il test locale invia direttamente il pacchetto di uscita, senza verificare la ricezione del servizio. |
+| Il client non sveglia il PC | Controlla indirizzo, MAC, porta e subnet del client; accertati che il gateway sia acceso e che la rete Wi-Fi non isoli i dispositivi. Su iPhone consenti all'app l'accesso alla rete locale, se richiesto. |
+| Il log mostra Forwarded, ma il PC non si accende | L'invio UDP non prova che il PC abbia ricevuto il pacchetto o si sia acceso. Verifica cavo, MAC Ethernet, alimentazione della scheda e impostazioni BIOS/driver. |
+| Il risveglio funziona solo dalla sospensione o solo da spento | Verifica gli stati energetici supportati e le opzioni Wake-on-LAN del produttore. |
+| Il servizio non riparte dopo il riavvio | Controlla che l'avvio sia automatico, che il servizio sia in esecuzione e che l'indirizzo statico di uscita sia ancora disponibile. |
+| La VPN non funziona | Verifica raggiungibilità unicast, IP sorgente effettivo, ACL della VPN e porta UDP. Non usare il broadcast attraverso un tunnel che non lo supporta. |
+
+Sul gateway, da PowerShell come amministratore:
+
+```powershell
+Get-Service -Name WolGateway
+Get-NetUDPEndpoint -LocalPort 9
+Get-NetFirewallRule -Name WolGateway-Inbound-v1
+Get-Content "$env:ProgramData\WolGateway\logs\relay.log" -Tail 30
+```
+
+Se è stata scelta una porta diversa, sostituisci 9. Il log registra avvio, inoltri ed errori; nella versione 0.1.0 non registra ogni pacchetto scartato. Non esporre la porta UDP 9 a Internet.
+
+## Checklist di collaudo
+
+- [ ] Entrambi i PC hanno indirizzi Ethernet statici e distinti sulla stessa sottorete.
+- [ ] Il servizio risulta in esecuzione e la porta UDP è in ascolto.
+- [ ] L'invio di prova dal gestore accende il PC.
+- [ ] Il client reale accende il PC dalla sospensione.
+- [ ] Il client reale accende il PC da spento, se l'hardware supporta questa modalità.
+- [ ] Il servizio funziona dopo il riavvio del gateway senza effettuare il login.
+- [ ] La configurazione è stata esportata in JSON.
+- [ ] Se prevista, la connessione VPN è stata verificata separatamente.
+
+Questa checklist riguarda l'hardware dell'utente; il superamento dei test automatici non equivale al collaudo fisico.
+
+## Aggiornamenti
+
+La versione 0.1.0 non supporta l'aggiornamento sul posto. Quando sarà disponibile una nuova versione, esporta la configurazione JSON, arresta il servizio tramite il gestore, disinstalla la versione precedente e conserva altrove la cartella dati `C:\ProgramData\WolGateway` (non lasciarla nella posizione originale durante la nuova installazione). Installa la nuova versione seguendo le sue note di rilascio, importa il backup e riattiva il servizio. Conserva l'installer precedente per un eventuale ripristino.
+
+## Segnalazioni e contributi
+
+Per problemi o proposte apri una [Issue su GitHub](https://github.com/Reymaster93/WOL-Gateway/issues/new). Indica versione dell'applicazione, versione di Windows, configurazione di rete generale, comportamento atteso e osservato, passaggi per riprodurre il problema ed eventuali messaggi del log. Oscura MAC, IP personali, credenziali e informazioni sensibili prima di pubblicare configurazioni o log.
+
 ## Sviluppo e stato del progetto
 
 Il codice è organizzato in Core, Service e Manager. I test si eseguono con:
@@ -227,7 +287,7 @@ dotnet run --project tests/WolGateway.Tests -c Release
 
 GitHub Actions compila gli eseguibili autonomi Windows x64, genera l'installer tramite Inno Setup e verifica installazione, servizio, firewall e disinstallazione. La release ufficiale viene pubblicata solo dopo il superamento dei test automatici.
 
-Questa è la prima release ufficiale: i test automatici sono previsti dalla pipeline, ma restano da verificare su hardware reale l'accensione da sospensione e spegnimento, il riavvio del gateway senza login e il funzionamento tramite VPN. L'interfaccia dell'applicazione è attualmente in inglese.
+Questa è la prima release ufficiale: la pipeline di pubblicazione di v0.1.0 è terminata con esito positivo, ma restano da verificare su hardware reale l'accensione da sospensione e spegnimento, il riavvio del gateway senza login e il funzionamento tramite VPN. L'interfaccia dell'applicazione è attualmente in inglese.
 
 ## Licenza
 
