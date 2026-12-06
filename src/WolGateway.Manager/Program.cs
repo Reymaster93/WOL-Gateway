@@ -74,7 +74,7 @@ public class Program
         Button("View relay log",()=>{var log=Path.Combine(Root,"logs","relay.log");if(!File.Exists(log))throw new InvalidOperationException("No log yet");Process.Start(new ProcessStartInfo("notepad.exe"){UseShellExecute=true,Arguments="\""+log+"\""});return Done();});
         panel.Children.Add(status);
         if(File.Exists(PathName))try{Load(PathName);}catch(Exception e){MessageBox.Show(e.Message);}
-        app.Run(new Window{Title="WOL Gateway 0.1 alpha",Width=1100,Height=820,Content=new ScrollViewer{Content=panel}});
+        app.Run(new Window{Title="WOL Gateway 0.1.0",Width=1100,Height=820,Content=new ScrollViewer{Content=panel}});
     }
     public record Adapter(string Name,IPAddress Address,int Prefix){public string Label=>$"{Name} — {Address}/{Prefix}";}
     public class Row {public string Name{get;set;}="";public string IncomingMac{get;set;}="";public string DestinationMac{get;set;}="";public string LocalAddress{get;set;}="";public string BroadcastAddress{get;set;}="";public int Port{get;set;}=9;public string TargetIp{get;set;}="";}
