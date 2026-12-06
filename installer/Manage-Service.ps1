@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][ValidateSet('Install','Apply','Stop','Uninstall')][string]$Action)
+param([Parameter(Mandatory=$true)][ValidateSet('Install','Apply','Stop','Status','Uninstall')][string]$Action)
 $ErrorActionPreference = 'Stop'
 $service = 'WolGateway'
 $rule = 'WolGateway-Inbound-v1'
@@ -13,7 +13,7 @@ function Secure-Directory([string]$Path,[bool]$Logs) {
     if (Test-Path -LiteralPath $Path) {
         $item = Get-Item -LiteralPath $Path -Force
         if (!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Unsafe directory: $Path" }
-    } else { New-Item -ItemType Directory -Path $Path | Out-Null }
+    }
     $acl = New-Object System.Security.AccessControl.DirectorySecurity
     $acl.SetAccessRuleProtection($true,$false)
     $inherit = [Security.AccessControl.InheritanceFlags]'ContainerInherit,ObjectInherit'
@@ -24,7 +24,7 @@ function Secure-Directory([string]$Path,[bool]$Logs) {
         $acl.AddAccessRule($access)
     }
     $acl.SetOwner((New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-544')))
-    Set-Acl -LiteralPath $Path -AclObject $acl
+    if (Test-Path -LiteralPath $Path) { Set-Acl -LiteralPath $Path -AclObject $acl } else { [IO.Directory]::CreateDirectory($Path,$acl) | Out-Null }
 }
 function Stop-OwnService {
     $s = Get-Service -Name $service -ErrorAction SilentlyContinue
@@ -53,6 +53,8 @@ switch ($Action) {
             if ($ip.AddressFamily -ne 'InterNetwork') { throw 'IPv4 only' }
         }
         Stop-OwnService
+        Set-Service -Name $service -StartupType Manual
+        Remove-OwnRule
         if (Get-NetUDPEndpoint -LocalPort $port -ErrorAction SilentlyContinue) { throw "UDP $port is already in use. Stop the conflicting relay yourself or choose another port." }
         Remove-OwnRule
         try {
@@ -62,6 +64,7 @@ switch ($Action) {
         } catch { Set-Service -Name $service -StartupType Manual; Remove-OwnRule; throw }
     }
     'Stop' { Stop-OwnService; Set-Service -Name $service -StartupType Manual; Remove-OwnRule }
+    'Status' { Get-Service -Name $service | Format-List Name,Status,StartType | Out-String | Write-Output; Get-NetFirewallRule -Name $rule -ErrorAction SilentlyContinue | Format-Table DisplayName,Enabled | Out-String | Write-Output }
     'Uninstall' {
         if (Get-Service -Name $service -ErrorAction SilentlyContinue) { Stop-OwnService; Sc @('delete',$service) }
         Remove-OwnRule
