@@ -1,5 +1,7 @@
 name: Windows build
 on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: windows-latest
@@ -8,9 +10,23 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - run: dotnet run --project tests/WolGateway.Tests -c Release
       - run: dotnet publish src/WolGateway.Service -c Release -r win-x64 --self-contained true -o out/service
       - run: dotnet publish src/WolGateway.Manager -c Release -r win-x64 --self-contained true -o out/manager
+      - name: Build installer
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+          & $iscc installer/WolGateway.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Installer and service smoke test
+        shell: powershell
+        run: |
+          & .\installer\Smoke-Test.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: wol-gateway-preview
-          path: out/
+          name: WOL-Gateway-Setup
+          path: out/installer/WOL-Gateway-Setup.exe
+          if-no-files-found: error
