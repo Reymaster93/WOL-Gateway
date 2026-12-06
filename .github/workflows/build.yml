@@ -1,0 +1,16 @@
+name: Windows build
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet publish src/WolGateway.Service -c Release -r win-x64 --self-contained true -o out/service
+      - run: dotnet publish src/WolGateway.Manager -c Release -r win-x64 --self-contained true -o out/manager
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wol-gateway-preview
+          path: out/
