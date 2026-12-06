@@ -55,14 +55,64 @@ Se non coincide, non eseguire il file. Il checksum non sostituisce la firma digi
 
 ## Avvio rapido
 
-1. Collega i due PC via Ethernet e configura la sottorete dedicata descritta più avanti (oppure usa una rete di uscita già funzionante).
-2. Abilita il Wake-on-LAN sul PC da svegliare; individua i suoi MAC Wi-Fi ed Ethernet.
-3. Installa WOL Gateway sul PC che rimarrà acceso.
-4. Inserisci la rete sorgente autorizzata, il MAC in ingresso e il MAC di destinazione; scegli la scheda di uscita e calcola il broadcast.
-5. Esporta la configurazione, salva e attiva il servizio.
-6. Verifica prima il test diretto, poi Moonlight o l'app sul telefono, infine il riavvio del gateway.
+Questa procedura è pensata per due PC collegati via Wi-Fi alla rete domestica e mediante un cavo Ethernet diretto tra loro. Installa WOL Gateway soltanto sul PC che rimarrà acceso. Gli indirizzi indicati sono esempi: usa una sottorete Ethernet libera, distinta dalla rete domestica e dalle eventuali VPN.
 
-Consulta la [guida dei pulsanti e dei campi](docs/INTERFACCIA.md) e i [file JSON di esempio](examples/README.md) per tutti i dettagli.
+### 1. Crea la sottorete Ethernet
+
+Collega le porte Ethernet dei due PC con un cavo RJ45, lasciando attiva la normale connessione Wi-Fi.
+
+Su entrambi i PC premi **Win + R**, digita `ncpa.cpl`, apri le proprietà della scheda **Ethernet** (non Wi-Fi), seleziona **Protocollo Internet versione 4 (TCP/IPv4)** > **Proprietà** > **Utilizza il seguente indirizzo IP**.
+
+| Impostazione | PC gateway | PC da accendere |
+|---|---|---|
+| Indirizzo IPv4 Ethernet | 192.168.50.1 | 192.168.50.2 |
+| Subnet mask | 255.255.255.0 | 255.255.255.0 |
+| Gateway predefinito | Vuoto | Vuoto |
+| DNS manuali | Nessuno | Nessuno |
+
+Conferma con OK. La sottorete dedicata è `192.168.50.0/24`, con broadcast `192.168.50.255`. Non creare un bridge o abilitare la condivisione Internet. Se disponi già di una rete di uscita funzionante, puoi utilizzare quella senza crearne un'altra.
+
+### 2. Prepara il PC da accendere
+
+Abilita il Wake-on-LAN nel BIOS/UEFI e nelle proprietà della scheda Ethernet di Windows. Individua i MAC Wi-Fi ed Ethernet del PC da accendere con PowerShell:
+
+```powershell
+Get-NetAdapter | Format-Table Name, Status, MacAddress
+```
+
+Per Moonlight, il MAC in ingresso deve corrispondere a quello contenuto nel pacchetto del client; nell'esempio è il MAC Wi-Fi del PC. Il MAC di destinazione è quello Ethernet del medesimo PC.
+
+### 3. Installa e configura WOL Gateway
+
+Scarica l'[installer ufficiale](https://github.com/Reymaster93/WOL-Gateway/releases/latest), installalo sul gateway e apri il programma dal menu Start. Inserisci:
+
+| Campo | Valore di esempio |
+|---|---|
+| Allowed IPv4 source CIDRs | 192.168.1.0/24 (adatta alla rete domestica reale) |
+| UDP listen port | 9 |
+| Name | PC esempio |
+| IncomingMac | MAC Wi-Fi del PC da accendere (se utilizzato dal client) |
+| DestinationMac | MAC Ethernet del PC da accendere |
+| LocalAddress | 192.168.50.1 |
+| TargetIp | 192.168.50.2 (facoltativo) |
+| BroadcastAddress | 192.168.50.255 |
+| Port | 9 |
+
+Per calcolare automaticamente il broadcast, seleziona la riga, scegli la scheda Ethernet di uscita con IP `192.168.50.1/24` e premi **Calculate broadcast for selected row**. Aggiungi un'altra riga se il client utilizza un MAC in ingresso alternativo.
+
+Esporta il backup con **Export JSON**, poi premi **Save and activate service**. Il programma configura il firewall e l'avvio automatico. Se un relay esistente occupa la porta 9, segui la procedura di migrazione prima di attivare il nuovo servizio.
+
+### 4. Prova il Wake-on-LAN
+
+- Seleziona il dispositivo e usa **Send test wake to selected target** per verificare l'invio diretto.
+- Controlla **Service status** e **View relay log**.
+- Con Moonlight, aggiungi il PC usando il suo IP Wi-Fi mentre è acceso, poi prova il risveglio a PC sospeso o spento.
+- Con un'app Wake-on-LAN, usa il broadcast della rete domestica, il MAC in ingresso e la porta 9.
+- Riavvia il gateway e prova nuovamente senza effettuare il login a Windows.
+
+Il servizio continua a funzionare anche con l'interfaccia del programma chiusa. Il risveglio dipende dal supporto hardware del PC di destinazione.
+
+Per approfondire: [configurazione dettagliata delle sottoreti](#prerequisiti-creare-la-sottorete-ethernet-dedicata), [guida ai campi e ai pulsanti](docs/INTERFACCIA.md), [esempi JSON](examples/README.md).
 
 ## Funzionalità
 
