@@ -4,13 +4,65 @@
 
 WOL Gateway è un'applicazione gratuita e open source per Windows che riceve i Magic Packet Wake-on-LAN e li inoltra sulla scheda di rete scelta. È utile, ad esempio, quando Moonlight raggiunge un computer tramite Wi-Fi, ma l'accensione del PC deve avvenire attraverso Ethernet.
 
+[![Release](https://img.shields.io/github/v/release/Reymaster93/WOL-Gateway)](https://github.com/Reymaster93/WOL-Gateway/releases/latest)
+[![Windows build](https://github.com/Reymaster93/WOL-Gateway/actions/workflows/build.yml/badge.svg)](https://github.com/Reymaster93/WOL-Gateway/actions/workflows/build.yml)
+[![Licenza MIT](https://img.shields.io/badge/licenza-MIT-blue)](LICENSE)
+
+## Indice
+
+- [Download e requisiti](#scarica-e-installa)
+- [Avvio rapido](#avvio-rapido)
+- [Funzionamento e schema di rete](#come-funziona)
+- [Creazione sottorete Ethernet](#prerequisiti-creare-la-sottorete-ethernet-dedicata)
+- [Configurazione del programma](#configurazione)
+- [Guida illustrativa all'interfaccia](docs/INTERFACCIA.md)
+- [Esempi JSON scaricabili](examples/README.md)
+- [Migrazione e VPN](#migrazione-da-un-relay-esistente)
+- [Backup e ripristino](#backup-ripristino-e-disinstallazione)
+- [Risoluzione dei problemi](#risoluzione-dei-problemi)
+- [Checklist di collaudo](#checklist-di-collaudo)
+- [Domande frequenti](docs/FAQ.md)
+- [Architettura tecnica e limiti](docs/ARCHITETTURA.md)
+- [Cronologia versioni](CHANGELOG.md) · [Contribuire](CONTRIBUTING.md) · [Sicurezza](SECURITY.md)
+
 ## Scarica e installa
 
 [**Scarica WOL Gateway — installer Windows (.exe)**](https://github.com/Reymaster93/WOL-Gateway/releases/download/v0.1.0/WOL-Gateway-Setup.exe)
 
 [Pagina delle release](https://github.com/Reymaster93/WOL-Gateway/releases) · [Risultati delle compilazioni e dei test](https://github.com/Reymaster93/WOL-Gateway/actions)
 
-**Versione 0.1.0 — Windows 10/11 a 64 bit.** La release viene pubblicata automaticamente solo dopo il superamento dei test previsti dalla pipeline. Se il collegamento diretto non è ancora disponibile, verifica lo stato delle compilazioni. L'installer non è firmato digitalmente; Windows SmartScreen potrebbe mostrare un avviso. Verifica la provenienza del file e il checksum SHA-256 allegato alla release.
+**Versione 0.1.0 — Windows 10/11 a 64 bit (versioni compatibili con .NET 10).** La release viene pubblicata automaticamente solo dopo il superamento dei test previsti dalla pipeline. Se il collegamento diretto non è ancora disponibile, verifica lo stato delle compilazioni. L'installer non è firmato digitalmente; Windows SmartScreen potrebbe mostrare un avviso. Verifica la provenienza del file e il checksum SHA-256 allegato alla release.
+
+### Requisiti
+
+- PC gateway Windows x64, versione compatibile con .NET 10, acceso durante l'utilizzo del relay.
+- Privilegi amministrativi per installazione e configurazione.
+- Almeno un percorso IPv4 in ingresso dal client e uno di uscita direttamente collegato alla rete del PC da svegliare. Per l'esempio Wi-Fi/Ethernet servono entrambe le interfacce sui due computer e un cavo RJ45.
+- Scheda di destinazione con supporto Wake-on-LAN e alimentazione disponibile.
+- Porta UDP di ascolto libera (normalmente 9).
+
+L'installer contiene il runtime .NET necessario: non occorre installare separatamente l'SDK. Il programma va installato soltanto sul gateway.
+
+### Verifica dell'installer
+
+Scarica anche `SHA256SUMS.txt` dalla [release ufficiale](https://github.com/Reymaster93/WOL-Gateway/releases/tag/v0.1.0). Nella cartella di download, confronta il valore ottenuto con quello pubblicato:
+
+```powershell
+Get-FileHash .\WOL-Gateway-Setup.exe -Algorithm SHA256
+```
+
+Se non coincide, non eseguire il file. Il checksum non sostituisce la firma digitale.
+
+## Avvio rapido
+
+1. Collega i due PC via Ethernet e configura la sottorete dedicata descritta più avanti (oppure usa una rete di uscita già funzionante).
+2. Abilita il Wake-on-LAN sul PC da svegliare; individua i suoi MAC Wi-Fi ed Ethernet.
+3. Installa WOL Gateway sul PC che rimarrà acceso.
+4. Inserisci la rete sorgente autorizzata, il MAC in ingresso e il MAC di destinazione; scegli la scheda di uscita e calcola il broadcast.
+5. Esporta la configurazione, salva e attiva il servizio.
+6. Verifica prima il test diretto, poi Moonlight o l'app sul telefono, infine il riavvio del gateway.
+
+Consulta la [guida dei pulsanti e dei campi](docs/INTERFACCIA.md) e i [file JSON di esempio](examples/README.md) per tutti i dettagli.
 
 ## Funzionalità
 
@@ -196,6 +248,10 @@ Prima di procedere, completa la configurazione della rete di uscita come indicat
 
 Il BIOS, la scheda di rete e il sistema operativo del computer di destinazione devono supportare ed essere configurati per il Wake-on-LAN. L'applicazione non modifica gli IP statici, il BIOS, il router, le VPN o i driver del PC. L'IP del PC aiuta a verificare la sottorete: l'accensione avviene mediante MAC e broadcast.
 
+### Configurazione tramite file JSON
+
+Puoi importare un [esempio per un PC](examples/direct-ethernet.json) oppure un [esempio per più PC](examples/multiple-computers.json). Sono modelli da adattare, non configurazioni universali: sostituisci IP, reti e MAC fittizi prima di attivare il servizio. Per le istruzioni vedi [guida agli esempi](examples/README.md).
+
 ## Esempio di rete (indirizzi fittizi)
 
 | Parametro | Valore |
@@ -276,6 +332,14 @@ La versione 0.1.0 non supporta l'aggiornamento sul posto. Quando sarà disponibi
 ## Segnalazioni e contributi
 
 Per problemi o proposte apri una [Issue su GitHub](https://github.com/Reymaster93/WOL-Gateway/issues/new). Indica versione dell'applicazione, versione di Windows, configurazione di rete generale, comportamento atteso e osservato, passaggi per riprodurre il problema ed eventuali messaggi del log. Oscura MAC, IP personali, credenziali e informazioni sensibili prima di pubblicare configurazioni o log.
+
+## Altre risorse
+
+- [FAQ — domande frequenti](docs/FAQ.md)
+- [Architettura tecnica, flusso dei pacchetti e limiti](docs/ARCHITETTURA.md)
+- [Cronologia delle versioni](CHANGELOG.md)
+- [Come contribuire](CONTRIBUTING.md)
+- [Politica di sicurezza e segnalazione vulnerabilità](SECURITY.md)
 
 ## Sviluppo e stato del progetto
 
