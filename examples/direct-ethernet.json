@@ -1,0 +1,26 @@
+{
+  "AllowedSources": [
+    "192.168.1.0/24"
+  ],
+  "Targets": [
+    {
+      "Name": "PC esempio - MAC Wi-Fi",
+      "IncomingMac": "02:00:00:00:00:01",
+      "DestinationMac": "02:00:00:00:00:02",
+      "LocalAddress": "192.168.50.1",
+      "BroadcastAddress": "192.168.50.255",
+      "Port": 9,
+      "TargetIp": "192.168.50.2"
+    },
+    {
+      "Name": "PC esempio - MAC Ethernet",
+      "IncomingMac": "02:00:00:00:00:02",
+      "DestinationMac": "02:00:00:00:00:02",
+      "LocalAddress": "192.168.50.1",
+      "BroadcastAddress": "192.168.50.255",
+      "Port": 9,
+      "TargetIp": "192.168.50.2"
+    }
+  ],
+  "ListenPort": 9
+}
