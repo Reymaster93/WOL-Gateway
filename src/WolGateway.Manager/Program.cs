@@ -46,7 +46,7 @@ public class Program
         {
             grid.CommitEdit(DataGridEditingUnit.Cell,true); grid.CommitEdit(DataGridEditingUnit.Row,true);
             var networks=sources.Text.Split(',',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
-            var config=new Configuration(networks,rows.Select(r=>new Target(r.Name,r.IncomingMac,r.DestinationMac,r.LocalAddress,r.BroadcastAddress,r.Port)).ToArray(),int.Parse(port.Text));
+            var config=new Configuration(networks,rows.Select(r=>new Target(r.Name,r.IncomingMac,r.DestinationMac,r.LocalAddress,r.BroadcastAddress,r.Port,r.TargetIp)).ToArray(),int.Parse(port.Text));
             Relay.Validate(config); return config;
         }
         void Load(string path)
@@ -54,7 +54,7 @@ public class Program
             var c=JsonSerializer.Deserialize<Configuration>(File.ReadAllText(path)) ?? throw new InvalidDataException("Invalid JSON");
             if(c.AllowedSources is null || c.Targets is null) throw new InvalidDataException("Missing arrays");
             sources.Text=string.Join(", ",c.AllowedSources); port.Text=c.ListenPort.ToString(); rows.Clear();
-            foreach(var t in c.Targets) rows.Add(new Row{Name=t.Name,IncomingMac=t.IncomingMac,DestinationMac=t.DestinationMac,LocalAddress=t.LocalAddress,BroadcastAddress=t.BroadcastAddress,Port=t.Port});
+            foreach(var t in c.Targets) rows.Add(new Row{Name=t.Name,IncomingMac=t.IncomingMac,DestinationMac=t.DestinationMac,LocalAddress=t.LocalAddress,BroadcastAddress=t.BroadcastAddress,Port=t.Port,TargetIp=t.TargetIp??""});
         }
         void Button(string label, Func<Task> action)
         {
@@ -64,7 +64,7 @@ public class Program
         }
         Task Done()=>Task.CompletedTask;
         Button("Refresh network adapters",()=>{adapters.ItemsSource=Relay.Interfaces().Where(a=>a.Prefix is >=1 and <=30).Select(a=>new Adapter(a.Name,a.Address,a.Prefix)).ToList();return Done();});
-        Button("Calculate broadcast for selected row",()=>{grid.CommitEdit(DataGridEditingUnit.Cell,true);grid.CommitEdit(DataGridEditingUnit.Row,true);if(grid.SelectedItem is not Row row || adapters.SelectedItem is not Adapter a) throw new ArgumentException("Select a target row and adapter"); if(!string.IsNullOrWhiteSpace(targetIp.Text)){var ip=Relay.IPv4(targetIp.Text.Trim()); if(!Relay.Broadcast(ip,a.Prefix).Equals(Relay.Broadcast(a.Address,a.Prefix))) throw new ArgumentException("Target IP is not on selected subnet");} row.LocalAddress=a.Address.ToString();row.BroadcastAddress=Relay.Broadcast(a.Address,a.Prefix).ToString();grid.Items.Refresh();return Done();});
+        Button("Calculate broadcast for selected row",()=>{grid.CommitEdit(DataGridEditingUnit.Cell,true);grid.CommitEdit(DataGridEditingUnit.Row,true);if(grid.SelectedItem is not Row row || adapters.SelectedItem is not Adapter a) throw new ArgumentException("Select a target row and adapter"); if(!string.IsNullOrWhiteSpace(targetIp.Text)){var ip=Relay.IPv4(targetIp.Text.Trim()); if(!Relay.Broadcast(ip,a.Prefix).Equals(Relay.Broadcast(a.Address,a.Prefix))) throw new ArgumentException("Target IP is not on selected subnet");} if(!string.IsNullOrWhiteSpace(targetIp.Text)) row.TargetIp=targetIp.Text.Trim(); row.LocalAddress=a.Address.ToString();row.BroadcastAddress=Relay.Broadcast(a.Address,a.Prefix).ToString();grid.Items.Refresh();return Done();});
         Button("Import JSON",()=>{var d=new OpenFileDialog{Filter="JSON|*.json"};if(d.ShowDialog()==true)Load(d.FileName);return Done();});
         Button("Export JSON",()=>{var c=Read();var d=new SaveFileDialog{Filter="JSON|*.json",FileName="wol-backup.json"};if(d.ShowDialog()==true)File.WriteAllText(d.FileName,JsonSerializer.Serialize(c,Options));return Done();});
         Button("Save and activate service",async()=>{var c=Read();if(c.Targets.Length==0)throw new ArgumentException("Add at least one target");if(!Directory.Exists(Root))throw new InvalidOperationException("Install WOL Gateway first"); var tmp=PathName+".tmp";File.WriteAllText(tmp,JsonSerializer.Serialize(c,Options));File.Move(tmp,PathName,true);await Manage("Apply");status.Text="Service activation requested. Check service status and diagnostics.";});
@@ -77,5 +77,5 @@ public class Program
         app.Run(new Window{Title="WOL Gateway 0.1 alpha",Width=1100,Height=820,Content=new ScrollViewer{Content=panel}});
     }
     public record Adapter(string Name,IPAddress Address,int Prefix){public string Label=>$"{Name} — {Address}/{Prefix}";}
-    public class Row {public string Name{get;set;}="";public string IncomingMac{get;set;}="";public string DestinationMac{get;set;}="";public string LocalAddress{get;set;}="";public string BroadcastAddress{get;set;}="";public int Port{get;set;}=9;}
+    public class Row {public string Name{get;set;}="";public string IncomingMac{get;set;}="";public string DestinationMac{get;set;}="";public string LocalAddress{get;set;}="";public string BroadcastAddress{get;set;}="";public int Port{get;set;}=9;public string TargetIp{get;set;}="";}
 }
