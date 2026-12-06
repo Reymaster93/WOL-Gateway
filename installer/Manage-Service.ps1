@@ -5,7 +5,7 @@ $rule = 'WolGateway-Inbound-v1'
 $root = Join-Path $env:ProgramData 'WolGateway'
 $exe = Join-Path $PSScriptRoot 'service\WolGateway.Service.exe'
 $config = Join-Path $root 'config.json'
-function Sc([string[]]$Arguments) {
+function Invoke-ServiceControl([string[]]$Arguments) {
     & "$env:SystemRoot\System32\sc.exe" @Arguments | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "sc.exe failed: $($Arguments -join ' ')" }
 }
@@ -38,9 +38,9 @@ switch ($Action) {
         Secure-Directory $root $false
         Secure-Directory (Join-Path $root 'logs') $true
         New-Service -Name $service -BinaryPathName ('"' + $exe + '"') -DisplayName 'WOL Gateway' -Description 'Wake-on-LAN packet relay' -StartupType Manual | Out-Null
-        Sc @('config',$service,'obj=','NT AUTHORITY\LocalService')
-        Sc @('failure',$service,'reset=','86400','actions=','restart/5000/restart/15000/restart/60000')
-        Sc @('failureflag',$service,'1')
+        Invoke-ServiceControl @('config',$service,'obj=','NT AUTHORITY\LocalService')
+        Invoke-ServiceControl @('failure',$service,'reset=','86400','actions=','restart/5000/restart/15000/restart/60000')
+        Invoke-ServiceControl @('failureflag',$service,'1')
     }
     'Apply' {
         if (!(Get-Service -Name $service -ErrorAction SilentlyContinue)) { throw 'Install WOL Gateway first' }
@@ -66,7 +66,7 @@ switch ($Action) {
     'Stop' { Stop-OwnService; Set-Service -Name $service -StartupType Manual; Remove-OwnRule }
     'Status' { Get-Service -Name $service | Format-List Name,Status,StartType | Out-String | Write-Output; Get-NetFirewallRule -Name $rule -ErrorAction SilentlyContinue | Format-Table DisplayName,Enabled | Out-String | Write-Output }
     'Uninstall' {
-        if (Get-Service -Name $service -ErrorAction SilentlyContinue) { Stop-OwnService; Sc @('delete',$service) }
+        if (Get-Service -Name $service -ErrorAction SilentlyContinue) { Stop-OwnService; Invoke-ServiceControl @('delete',$service) }
         Remove-OwnRule
         # Keep user data for export/recovery; never remove unrelated services.
     }
