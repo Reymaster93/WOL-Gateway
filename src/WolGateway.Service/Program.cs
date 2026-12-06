@@ -11,13 +11,30 @@ class Worker(ILogger<Worker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "WolGateway");
+        void Log(string message)
+        {
+            logger.LogInformation("{Message}", message);
+            try
+            {
+                var log = Path.Combine(directory, "logs", "relay.log");
+                if (File.Exists(log) && new FileInfo(log).Length > 1024 * 1024) File.Move(log, log + ".1", true);
+                File.AppendAllText(log, $"{DateTimeOffset.Now:O} {message}{Environment.NewLine}");
+            }
+            catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
         try
         {
-            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "WolGateway", "config.json");
-            var config = JsonSerializer.Deserialize<Configuration>(await File.ReadAllTextAsync(path, stoppingToken)) ?? throw new InvalidDataException("Missing configuration");
-            await Relay.Run(config, s => logger.LogInformation("{Message}", s), stoppingToken);
+            var config = JsonSerializer.Deserialize<Configuration>(await File.ReadAllTextAsync(Path.Combine(directory, "config.json"), stoppingToken)) ?? throw new InvalidDataException("Missing configuration");
+            // Interfaces may take time to acquire addresses during startup.
+            for (int attempt = 0; ; attempt++)
+            {
+                try { Relay.Validate(config); break; }
+                catch (ArgumentException) when (attempt < 12) { await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken); }
+            }
+            await Relay.Run(config, Log, stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
-        catch (Exception e) { logger.LogCritical(e, "Relay stopped"); Environment.Exit(1); }
+        catch (Exception e) { Log("Relay stopped: " + e.Message); Environment.Exit(1); }
     }
 }
