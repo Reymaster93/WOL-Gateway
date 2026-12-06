@@ -1,7 +1,7 @@
 [Setup]
 AppId=WolGateway
 AppName=WOL Gateway
-AppVersion=0.1.0-alpha
+AppVersion=0.1.0
 DefaultDirName={autopf}\WOL Gateway
 DefaultGroupName=WOL Gateway
 DisableDirPage=yes
