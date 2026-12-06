@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Net.NetworkInformation;
 namespace WolGateway.Core;
-public record Target(string Name, string IncomingMac, string DestinationMac, string LocalAddress, string BroadcastAddress, int Port = 9);
+public record Target(string Name, string IncomingMac, string DestinationMac, string LocalAddress, string BroadcastAddress, int Port = 9, string? TargetIp = null);
 public record Configuration(string[] AllowedSources, Target[] Targets, int ListenPort = 9);
 public static class Relay
 {
@@ -51,6 +51,12 @@ public static class Relay
             // Do not allow arbitrary off-link destinations.
             if (!Interfaces().Any(a => a.Address.Equals(local) && a.Prefix is >= 1 and <= 30 && Broadcast(local, a.Prefix).Equals(destination)))
                 throw new ArgumentException($"Destination must be the directed broadcast of an installed IPv4 interface: {t.Name}");
+            if (!string.IsNullOrWhiteSpace(t.TargetIp))
+            {
+                var targetIp = IPv4(t.TargetIp);
+                if (targetIp.Equals(local) || targetIp.Equals(destination) || !Interfaces().Any(a => a.Address.Equals(local) && a.Prefix is >= 1 and <= 30 && Broadcast(targetIp, a.Prefix).Equals(destination)))
+                    throw new ArgumentException($"Target IP must be a different host on the outgoing subnet: {t.Name}");
+            }
         }
     }
     public static async Task Wake(Target target, CancellationToken token = default)
