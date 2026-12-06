@@ -1,0 +1,26 @@
+{
+  "AllowedSources": [
+    "192.168.1.0/24"
+  ],
+  "Targets": [
+    {
+      "Name": "PC A",
+      "IncomingMac": "02:00:00:00:00:11",
+      "DestinationMac": "02:00:00:00:00:12",
+      "LocalAddress": "192.168.50.1",
+      "BroadcastAddress": "192.168.50.255",
+      "Port": 9,
+      "TargetIp": "192.168.50.2"
+    },
+    {
+      "Name": "PC B",
+      "IncomingMac": "02:00:00:00:00:21",
+      "DestinationMac": "02:00:00:00:00:22",
+      "LocalAddress": "192.168.50.1",
+      "BroadcastAddress": "192.168.50.255",
+      "Port": 9,
+      "TargetIp": "192.168.50.3"
+    }
+  ],
+  "ListenPort": 9
+}
